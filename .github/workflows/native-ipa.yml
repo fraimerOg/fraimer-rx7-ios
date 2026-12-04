@@ -32,6 +32,8 @@ jobs:
           for i,b in enumerate(imgs): pathlib.Path(f'native/generated/reference-{i}.jpg').write_bytes(base64.b64decode(b))
           PY
           swift native/PrepareArtwork.swift
+          base64 -D -i native/background.png.b64 -o native/generated/background.png
+          sips -g pixelWidth -g pixelHeight native/generated/background.png
       - name: Build native application
         run: |
           set -euo pipefail
@@ -42,7 +44,7 @@ jobs:
           cp native/generated/*.png "$APP/"
           test ! -e "$APP/index.html"
           test -s "$APP/logo.png"
-          test -s "$APP/flame-left.png"
+          test -s "$APP/background.png"
           test -s "$APP/function-5.png"
           python3 -c 'from pathlib import Path; s=Path("FraimerRx7.swift").read_text(); assert "import WebKit" not in s and "Toggle(" in s and "URLSession" in s and "ANTENA" in s and "syncVisual" in s and "hueRotation(backgroundHue)" in s'
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 10" "$APP/Info.plist"
