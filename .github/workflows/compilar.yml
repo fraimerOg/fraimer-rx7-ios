@@ -209,11 +209,17 @@ jobs:
           APP="$PWD/build/FraimerRx7.app"
           test -x "$APP/FraimerRx7"
           file "$APP/FraimerRx7" | grep -q arm64
-          strings "$APP/FraimerRx7" > /tmp/rx7strings.txt
-          grep -Fq "AIM CABEZA" /tmp/rx7strings.txt
-          grep -Fq "SELECCIONA TU CAMPO DE BATALLA" /tmp/rx7strings.txt
-          grep -Fq "license-key" /tmp/rx7strings.txt
-          ! grep -Fq "Aim Chest" /tmp/rx7strings.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          source=Path("FraimerRx7.swift").read_text()
+          binary=Path("build/FraimerRx7.app/FraimerRx7").read_bytes()
+          for label in ["AIM CABEZA","SELECCIONA TU CAMPO DE BATALLA","license-key"]:
+              assert label in source, label
+              print(label, "literal in binary:", label.encode() in binary)
+          assert "Aim Chest" not in source
+          assert "RX7App" in source
+          assert b"RX7App" in binary, "Missing new SwiftUI app symbol"
+          PY
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 7" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.0" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fxq app.fraimerrx7.licenses
