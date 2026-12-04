@@ -153,6 +153,40 @@ jobs:
            }
           }
           SWIFT
+      - name: Preparar icono opaco RX7
+        run: |
+          cat > /tmp/rx7icon.swift <<'SWIFT'
+          import AppKit
+          let size = NSSize(width:1024,height:1024)
+          let image = NSImage(size:size)
+          image.lockFocus()
+          NSColor(calibratedRed:0.07,green:0.01,blue:0.13,alpha:1).setFill()
+          NSBezierPath(rect:NSRect(origin:.zero,size:size)).fill()
+          let purple = NSColor(calibratedRed:0.76,green:0.23,blue:1,alpha:1)
+          purple.setStroke()
+          let ring = NSBezierPath(ovalIn:NSRect(x:75,y:75,width:874,height:874))
+          ring.lineWidth=24
+          ring.stroke()
+          let crown = NSBezierPath()
+          crown.move(to:NSPoint(x:300,y:670))
+          for p in [NSPoint(x:270,y:830),NSPoint(x:410,y:740),NSPoint(x:512,y:880),NSPoint(x:614,y:740),NSPoint(x:754,y:830),NSPoint(x:724,y:670)] { crown.line(to:p) }
+          crown.close()
+          purple.setFill()
+          crown.fill()
+          let attrs:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:280,weight:.black),.foregroundColor:NSColor.white]
+          let label = "RX7" as NSString
+          let bounds=label.size(withAttributes:attrs)
+          label.draw(at:NSPoint(x:(1024-bounds.width)/2,y:330),withAttributes:attrs)
+          let sub="FRAIMER" as NSString
+          let small:[NSAttributedString.Key:Any] = [.font:NSFont.systemFont(ofSize:80,weight:.heavy),.foregroundColor:purple]
+          sub.draw(at:NSPoint(x:(1024-sub.size(withAttributes:small).width)/2,y:210),withAttributes:small)
+          image.unlockFocus()
+          let bitmap=NSBitmapImageRep(data:image.tiffRepresentation!)!
+          try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"/tmp/RX7Icon.png"))
+          SWIFT
+          swift /tmp/rx7icon.swift
+          sips -s format jpeg /tmp/RX7Icon.png --out /tmp/RX7Opaque.jpg
+          sips -s format png /tmp/RX7Opaque.jpg --out /tmp/RX7Opaque.png
       - name: Compilar para iPhone sin firmar
         run: |
           set -euo pipefail
@@ -165,6 +199,12 @@ jobs:
           test -x "$APP/FraimerRx7"
           file "$APP/FraimerRx7" | grep -q arm64
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fxq app.fraimerrx7.licenses
+          for px in 120 180; do
+            sips -z "$px" "$px" /tmp/RX7Opaque.png --out "$APP/RX7Icon${px}.png"
+          done
+          cp /tmp/RX7Opaque.png "$APP/RX7Icon.png"
+          /usr/libexec/PlistBuddy -c 'Delete :CFBundleIcons' "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIcons dict' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon dict' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string RX7Icon120' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string RX7Icon180' "$APP/Info.plist"
           mkdir -p Payload
           ditto "$APP" Payload/FraimerRx7.app
           ditto -c -k --keepParent Payload Fraimer_Rx7.ipa
