@@ -98,7 +98,7 @@ jobs:
            }.padding(18)
            }
            .onChange(of:phase) { p in if p == .active && !key.isEmpty { Task { await activate() } } }
-           .task { while !Task.isCancelled { try? await Task.sleep(nanoseconds:60_000_000_000); if Task.isCancelled { break }; if expiry != nil { await activate() } } }
+           .task { if key.isEmpty, let saved = storedLicense() { key = saved; await activate() }; while !Task.isCancelled { try? await Task.sleep(nanoseconds:60_000_000_000); if Task.isCancelled { break }; if expiry != nil { await activate() } } }
            }
            @MainActor func activate() async {
            guard !busy else { return }
@@ -112,9 +112,24 @@ jobs:
            let (data,response) = try await URLSession.shared.data(for:req)
            let result = try JSONDecoder().decode(LicenseResult.self,from:data)
            if (response as? HTTPURLResponse)?.statusCode == 200, result.active == true, let end = result.expires_at, end > Date().timeIntervalSince1970 {
-           expiry = Date(timeIntervalSince1970:end); status = "Licencia activa"
+           expiry = Date(timeIntervalSince1970:end); status = "Licencia activa"; saveLicense(key.trimmingCharacters(in:.whitespacesAndNewlines))
            } else { expiry = nil; status = result.error == "device_mismatch" ? "Licencia vinculada a otro dispositivo" : "Licencia inválida, vencida o revocada" }
            } catch { expiry = nil; status = "No se pudo verificar la licencia" }
+           }
+           func storedLicense() -> String? {
+           let q:[String:Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.fraimerrx7.licenses",kSecAttrAccount as String:"license-key",kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]
+           var result:CFTypeRef?
+           guard SecItemCopyMatching(q as CFDictionary,&result) == errSecSuccess, let data=result as? Data else { return nil }
+           return String(data:data,encoding:.utf8)
+           }
+           func saveLicense(_ value:String) {
+           let q:[String:Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.fraimerrx7.licenses",kSecAttrAccount as String:"license-key"]
+           let data=Data(value.utf8)
+           let code=SecItemUpdate(q as CFDictionary,[kSecValueData as String:data] as CFDictionary)
+           if code == errSecItemNotFound {
+           var item=q; item[kSecValueData as String]=data; item[kSecAttrAccessible as String]=kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+           if SecItemAdd(item as CFDictionary,nil) != errSecSuccess { status = "Licencia activa; no se pudo guardar la clave" }
+           } else if code != errSecSuccess { status = "Licencia activa; no se pudo guardar la clave" }
            }
            struct LicenseResult: Decodable { let active:Bool?; let expires_at:Double?; let error:String? }
            func deviceToken() throws -> String {
