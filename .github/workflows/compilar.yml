@@ -24,10 +24,16 @@ jobs:
         run: |
           cat > FraimerRx7.swift <<'SWIFT'
           import SwiftUI
+          import Security
           @main struct RX7App: App {
            var body: some Scene { WindowGroup { RX7View().preferredColorScheme(.dark) } }
           }
           struct RX7View: View {
+           @Environment(\.scenePhase) private var phase
+           @State private var key = ""
+           @State private var status = ""
+           @State private var expiry: Date?
+           @State private var busy = false
            @State private var tab = 0
            @State private var edition = ""
            @State private var toggles = Array(repeating: false, count: 6)
@@ -54,10 +60,11 @@ jobs:
            Text("RX7").font(.system(size:48,weight:.black,design:.monospaced)).italic()
            Text("FRAIMER").font(.system(size:12,weight:.heavy,design:.monospaced)).tracking(6)
            }.foregroundColor(neon).shadow(color:neon,radius:12)
+           if let expiry = expiry, expiry > Date() {
            ScrollView {
            VStack(spacing:14) {
            if tab == 0 {
-           panel { HStack { Image(systemName:"shield.lefthalf.filled"); VStack(alignment:.leading) { Text("ESTADO DE LICENCIA").font(.caption.bold()); Text("Modo demostración").font(.subheadline) }; Spacer() } }
+           panel { HStack { Image(systemName:"shield.lefthalf.filled"); VStack(alignment:.leading) { Text("ESTADO DE LICENCIA").font(.caption.bold()); Text("Activa hasta " + expiry.formatted(date:.abbreviated,time:.shortened)).font(.subheadline) }; Spacer() } }
            Text("SELECCIONA TU CAMPO DE BATALLA").font(.system(size:23,weight:.black,design:.monospaced)).multilineTextAlignment(.center).foregroundColor(neon)
            Text("Elige la versión de Free Fire en la que deseas jugar").font(.subheadline).multilineTextAlignment(.center)
            ForEach(["FREE FIRE","FREE FIRE MAX"],id:\.self) { game in
@@ -79,8 +86,52 @@ jobs:
            Button { tab=i } label: { VStack(spacing:5) { Image(systemName:["gamecontroller","slider.horizontal.3","gearshape"][i]); Text(["Ediciones","Funciones","Ajustes"][i]).font(.caption) }.frame(maxWidth:.infinity).foregroundColor(tab==i ? neon : .gray) }.buttonStyle(.plain)
            }
            }.padding(12).background(.black.opacity(0.85)).overlay(RoundedRectangle(cornerRadius:15).stroke(neon.opacity(0.7)))
+           } else {
+           panel { VStack(spacing:16) {
+           Text("ACTIVACIÓN DE LICENCIA").font(.headline)
+           SecureField("RX7-XXXX-XXXX-XXXX-XXXX",text:$key).textInputAutocapitalization(.never).autocorrectionDisabled().padding().background(Color.white.opacity(0.08))
+           Button(busy ? "Comprobando..." : "ACTIVAR LICENCIA") { Task { await activate() } }.disabled(busy || key.isEmpty)
+           Text(status).font(.caption)
+           } }
+           Spacer()
+           }
            }.padding(18)
            }
+           .onChange(of:phase) { p in if p == .active && !key.isEmpty { Task { await activate() } } }
+           .task { while !Task.isCancelled { try? await Task.sleep(nanoseconds:60_000_000_000); if Task.isCancelled { break }; if expiry != nil { await activate() } } }
+           }
+           @MainActor func activate() async {
+           guard !busy else { return }
+           busy = true
+           defer { busy = false }
+           do {
+           var req = URLRequest(url:URL(string:"https://fbamendlqyhirwkabcjk.supabase.co/functions/v1/fraimer-licenses/v1/activate")!,timeoutInterval:20)
+           req.httpMethod = "POST"
+           req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+           req.httpBody = try JSONEncoder().encode(["key":key.trimmingCharacters(in:.whitespacesAndNewlines),"device_token":try deviceToken()])
+           let (data,response) = try await URLSession.shared.data(for:req)
+           let result = try JSONDecoder().decode(LicenseResult.self,from:data)
+           if (response as? HTTPURLResponse)?.statusCode == 200, result.active == true, let end = result.expires_at, end > Date().timeIntervalSince1970 {
+           expiry = Date(timeIntervalSince1970:end); status = "Licencia activa"
+           } else { expiry = nil; status = result.error == "device_mismatch" ? "Licencia vinculada a otro dispositivo" : "Licencia inválida, vencida o revocada" }
+           } catch { expiry = nil; status = "No se pudo verificar la licencia" }
+           }
+           struct LicenseResult: Decodable { let active:Bool?; let expires_at:Double?; let error:String? }
+           func deviceToken() throws -> String {
+           let q:[String:Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.fraimerrx7.licenses",kSecAttrAccount as String:"installation"]
+           var lookup=q; lookup[kSecReturnData as String]=true; lookup[kSecMatchLimit as String]=kSecMatchLimitOne
+           var result:CFTypeRef?
+           let code=SecItemCopyMatching(lookup as CFDictionary,&result)
+           if code == errSecSuccess, let data=result as? Data, let token=String(data:data,encoding:.utf8) { return token }
+           guard code == errSecItemNotFound else { throw URLError(.cannotLoadFromNetwork) }
+           var bytes=[UInt8](repeating:0,count:32)
+           guard bytes.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault,$0.count,$0.baseAddress!) }) == errSecSuccess else { throw URLError(.cannotLoadFromNetwork) }
+           let token=bytes.map { String(format:"%02x",$0) }.joined()
+           var item=q; item[kSecValueData as String]=Data(token.utf8); item[kSecAttrAccessible as String]=kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+           let saved=SecItemAdd(item as CFDictionary,nil)
+           if saved == errSecDuplicateItem { return try deviceToken() }
+           guard saved == errSecSuccess else { throw URLError(.cannotLoadFromNetwork) }
+           return token
            }
            func panel<C:View>(@ViewBuilder content:()->C)->some View {
            content().padding(16).frame(maxWidth:.infinity,alignment:.leading).foregroundColor(neon).background(Color.black.opacity(0.75)).clipShape(RoundedRectangle(cornerRadius:14)).overlay(RoundedRectangle(cornerRadius:14).stroke(neon,lineWidth:1)).shadow(color:neon.opacity(0.25),radius:7)
