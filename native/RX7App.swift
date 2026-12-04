@@ -67,6 +67,17 @@ struct RX7View: View {
     private var supportWhatsApp: String { visual?.config.whatsapp_url ?? "" }
     var neon: Color { colorIndex == 0 ? (visual?.config.accent ?? palette[0]) : palette[min(max(colorIndex,0),palette.count-1)] }
     var glowLevel: Double { glow ? (visual?.config.glow_strength ?? 0.65) : 0.12 }
+    // Remote background is a violet master image; rotate its hue to the selected accent.
+    var backgroundHue: Angle {
+        var target: CGFloat=0
+        var saturation: CGFloat=0
+        var brightness: CGFloat=0
+        var alpha: CGFloat=0
+        guard UIColor(neon).getHue(&target,saturation:&saturation,brightness:&brightness,alpha:&alpha), saturation>0.01 else { return .zero }
+        // The master violet is approximately 280 degrees.
+        return .degrees(Double(target)*360-280)
+    }
+    var appVersion: String { Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.3" }
     var spacing: CGFloat { compact ? 6 : 12 }
     func gamer(_ size:CGFloat) -> Font { .system(size:size,weight:.black,design:.default).italic() }
     @ViewBuilder func art(_ name:String, fallback:String="sparkles") -> some View {
@@ -120,6 +131,7 @@ struct RX7View: View {
                 if let data=visual?.background, let img=UIImage(data:data) {
                     Image(uiImage:img).resizable().scaledToFill()
                         .frame(width:g.size.width,height:g.size.height).clipped()
+                        .hueRotation(backgroundHue)
                         .opacity(glow ? 1 : 0.35)
                 } else {
                     RadialGradient(colors:[neon.opacity(glowLevel*0.5),.clear],center:.bottom,startRadius:10,endRadius:350)
@@ -129,7 +141,7 @@ struct RX7View: View {
                         Spacer(minLength:0)
                         art("flame-right").frame(width:g.size.width*0.28,height:g.size.height).clipped()
                             .mask(LinearGradient(colors:[.clear,.white.opacity(0.8),.white],startPoint:.leading,endPoint:.trailing))
-                    }.opacity(glowLevel)
+                    }.hueRotation(backgroundHue).opacity(glowLevel)
                 }
             }
         }.ignoresSafeArea().allowsHitTesting(false)
@@ -206,7 +218,7 @@ struct RX7View: View {
                 VStack(spacing:4) {
                     art("emblem",fallback:"crown.fill").frame(height:100)
                     Text("FRAIMER RX7").font(gamer(25)).foregroundColor(.white)
-                    if !edition.isEmpty { Text(edition).font(.caption.bold()).foregroundColor(neon) }
+                    Text(edition.isEmpty ? "EDICIÓN VISUAL":edition+" · EDICIÓN VISUAL").font(.caption.bold()).foregroundColor(neon)
                 }.frame(maxWidth:.infinity)
             }
             heading("FUNCIONES")
@@ -346,7 +358,7 @@ struct RX7View: View {
                             Text("ACTUALIZACIÓN COMPLETADA").font(gamer(25)).multilineTextAlignment(.center)
                             Text("Tu experiencia RX7 ha sido mejorada correctamente.").font(.subheadline).multilineTextAlignment(.center)
                             Divider()
-                            HStack { Text("Versión visual"); Spacer(); Text("3.2 · R\(visual?.config.revision ?? 1)") }
+                            HStack { Text("Versión visual"); Spacer(); Text("\(appVersion) · R\(visual?.config.revision ?? 1)") }
                             HStack { Text("Sincronización"); Spacer(); Text("Exitosa").foregroundColor(.green) }
                             HStack { Text("Licencia"); Spacer(); Text((expiry ?? .distantPast)>Date() ? "Activa":"Pendiente de validar").foregroundColor((expiry ?? .distantPast)>Date() ? .green:.orange) }
                             Divider()
