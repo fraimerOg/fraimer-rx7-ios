@@ -1,0 +1,65 @@
+name: RX7 nativo SwiftUI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["native/**", ".github/workflows/native-ipa.yml"]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare native sources and artwork
+        env:
+          PROJECT_BASE64: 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
+        run: |
+          set -euo pipefail
+          printf '%s' "$PROJECT_BASE64" | base64 -D > proyecto.zip
+          unzip -q proyecto.zip
+          cp native/RX7App.swift FraimerRx7.swift
+          mkdir -p native/generated
+          cat preview/web/part*.txt > /tmp/preview.html
+          python3 - <<'PY'
+          import re,base64,pathlib
+          s=pathlib.Path('/tmp/preview.html').read_text()
+          imgs=re.findall(r'data:image/[^;]+;base64,([A-Za-z0-9+/=]+)',s)
+          assert len(imgs)==3
+          for i,b in enumerate(imgs): pathlib.Path(f'native/generated/reference-{i}.jpg').write_bytes(base64.b64decode(b))
+          PY
+          swift native/PrepareArtwork.swift
+      - name: Build native application
+        run: |
+          set -euo pipefail
+          xcodebuild -project FraimerRx7.xcodeproj -target FraimerRx7 -configuration Release -sdk iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CONFIGURATION_BUILD_DIR="$PWD/build" build
+          APP="$PWD/build/FraimerRx7.app"
+          test -x "$APP/FraimerRx7"
+          file "$APP/FraimerRx7" | grep -q arm64
+          cp native/generated/*.png "$APP/"
+          test ! -e "$APP/index.html"
+          test -s "$APP/logo.png"
+          test -s "$APP/flame-left.png"
+          test -s "$APP/function-5.png"
+          python3 -c 'from pathlib import Path; s=Path("FraimerRx7.swift").read_text(); assert "import WebKit" not in s and "Toggle(" in s and "URLSession" in s and "ANTENA" in s'
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 8" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.1" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fxq app.fraimerrx7.licenses
+          sips -s format jpeg "$APP/appicon.png" --out /tmp/icon.jpg
+          for px in 120 180; do
+            sips -s format png -z "$px" "$px" /tmp/icon.jpg --out "$APP/RX7Icon${px}.png"
+          done
+          /usr/libexec/PlistBuddy -c 'Delete :CFBundleIcons' "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Add :CFBundleIcons dict' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon dict' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string RX7Icon120' -c 'Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string RX7Icon180' "$APP/Info.plist"
+          mkdir -p Payload
+          ditto "$APP" Payload/FraimerRx7.app
+          ditto -c -k --keepParent Payload RX7_Native.ipa
+          unzip -t RX7_Native.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RX7_Native
+          path: RX7_Native.ipa
+          if-no-files-found: error
