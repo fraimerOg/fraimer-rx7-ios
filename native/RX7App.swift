@@ -5,6 +5,40 @@ import UIKit
 @main struct RX7App: App {
     var body: some Scene { WindowGroup { RX7View().preferredColorScheme(.dark) } }
 }
+
+struct RX7VisualConfig: Codable {
+    let revision: Int
+    let accent_hex: String
+    let background_url: String
+    let logo_url: String
+    let headline: String
+    let subtitle: String
+    let glow_strength: Double
+    let telegram_url: String
+    let whatsapp_url: String
+    let release_notes: String
+    var accent: Color {
+        let rgb = UInt64(accent_hex.dropFirst(), radix: 16) ?? 0xC026FF
+        return Color(red:Double((rgb >> 16) & 255)/255,green:Double((rgb >> 8) & 255)/255,blue:Double(rgb & 255)/255)
+    }
+}
+struct RX7VisualSnapshot: Codable {
+    let config: RX7VisualConfig
+    let background: Data?
+    let logo: Data?
+    static var file: URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("RX7VisualSnapshot.json")
+    }
+    static func load() -> RX7VisualSnapshot? {
+        guard let data=try? Data(contentsOf:file) else {return nil}
+        return try? JSONDecoder().decode(Self.self,from:data)
+    }
+    func save() throws {
+        try FileManager.default.createDirectory(at:Self.file.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try JSONEncoder().encode(self).write(to:Self.file,options:.atomic)
+    }
+}
+
 struct RX7View: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
@@ -25,13 +59,20 @@ struct RX7View: View {
     private let icons = ["scope","person.crop.circle","person.crop.circle.badge.checkmark","figure.stand","sparkles","antenna.radiowaves.left.and.right"]
     private let palette: [Color] = [Color(red:0.76,green:0.04,blue:1),.blue,.cyan,.green,.pink,.red,.orange]
     private let colorNames = ["Morado","Azul","Cian","Verde","Rosa","Rojo","Ámbar"]
-    private let supportTelegram = ""
-    private let supportWhatsApp = ""
-    var neon: Color { palette[min(max(colorIndex,0),palette.count-1)] }
+    @State private var visual = RX7VisualSnapshot.load()
+    @State private var syncingVisual = false
+    @State private var showUpdate = false
+    @State private var visualStatus = ""
+    private var supportTelegram: String { visual?.config.telegram_url ?? "" }
+    private var supportWhatsApp: String { visual?.config.whatsapp_url ?? "" }
+    var neon: Color { colorIndex == 0 ? (visual?.config.accent ?? palette[0]) : palette[min(max(colorIndex,0),palette.count-1)] }
+    var glowLevel: Double { glow ? (visual?.config.glow_strength ?? 0.65) : 0.12 }
     var spacing: CGFloat { compact ? 6 : 12 }
     func gamer(_ size:CGFloat) -> Font { .system(size:size,weight:.black,design:.default).italic() }
     @ViewBuilder func art(_ name:String, fallback:String="sparkles") -> some View {
-        if let url=Bundle.main.url(forResource:name,withExtension:"png"), let image=UIImage(contentsOfFile:url.path) {
+        if name == "logo", let data=visual?.logo, let image=UIImage(data:data) {
+            Image(uiImage:image).resizable().scaledToFit()
+        } else if let url=Bundle.main.url(forResource:name,withExtension:"png"), let image=UIImage(contentsOfFile:url.path) {
             Image(uiImage:image).resizable().scaledToFit()
         } else { Image(systemName:fallback).resizable().scaledToFit().foregroundColor(neon) }
     }
@@ -54,15 +95,18 @@ struct RX7View: View {
                 }
             }.padding(.horizontal,14).padding(.vertical,7)
         }
-        .onChange(of:phase) { p in if p == .active && !key.isEmpty { Task { await activate() } } }
+        .onChange(of:phase) { p in if p == .active { Task { await syncVisual(); if !key.isEmpty { await activate() } } } }
         .task {
+            await syncVisual()
             if key.isEmpty, let saved=storedLicense() { key=saved; await activate() }
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds:60_000_000_000)
                 if Task.isCancelled { break }
+                await syncVisual()
                 if expiry != nil { await activate() }
             }
         }
+        .sheet(isPresented:$showUpdate) { updateNotice.presentationDetents([.large]).preferredColorScheme(.dark) }
         .alert("Soporte",isPresented:$supportMessage) { Button("Aceptar",role:.cancel){} } message: { Text("El enlace de soporte todavía no está configurado.") }
         .confirmationDialog("¿Usar otra clave?",isPresented:$confirmKey,titleVisibility:.visible) {
             Button("Cambiar clave",role:.destructive) { clearLicense() }
@@ -73,12 +117,20 @@ struct RX7View: View {
         GeometryReader { g in
             ZStack {
                 Color(red:0.015,green:0.002,blue:0.027)
-                RadialGradient(colors:[neon.opacity(0.14),.clear],center:.center,startRadius:12,endRadius:350)
-                HStack(spacing:0) {
-                    art("flame-left").frame(width:g.size.width*0.16,height:g.size.height).clipped()
-                    Spacer(minLength:0)
-                    art("flame-right").frame(width:g.size.width*0.16,height:g.size.height).clipped()
-                }.opacity(glow ? 1 : 0.35)
+                if let data=visual?.background, let img=UIImage(data:data) {
+                    Image(uiImage:img).resizable().scaledToFill()
+                        .frame(width:g.size.width,height:g.size.height).clipped()
+                        .opacity(glow ? 1 : 0.35)
+                } else {
+                    RadialGradient(colors:[neon.opacity(glowLevel*0.5),.clear],center:.bottom,startRadius:10,endRadius:350)
+                    HStack(spacing:0) {
+                        art("flame-left").frame(width:g.size.width*0.28,height:g.size.height).clipped()
+                            .mask(LinearGradient(colors:[.white,.white.opacity(0.8),.clear],startPoint:.leading,endPoint:.trailing))
+                        Spacer(minLength:0)
+                        art("flame-right").frame(width:g.size.width*0.28,height:g.size.height).clipped()
+                            .mask(LinearGradient(colors:[.clear,.white.opacity(0.8),.white],startPoint:.leading,endPoint:.trailing))
+                    }.opacity(glowLevel)
+                }
             }
         }.ignoresSafeArea().allowsHitTesting(false)
     }
@@ -120,10 +172,14 @@ struct RX7View: View {
             licenseBadge(end)
             Image(systemName:"crown.fill").font(.system(size:36,weight:.black)).foregroundColor(neon).shadow(color:neon,radius:9)
             VStack(spacing:1) {
-                Text("SELECCIONA TU").font(gamer(30)).foregroundColor(.white)
-                Text("CAMPO DE BATALLA").font(gamer(30)).foregroundColor(neon)
+                if let title=visual?.config.headline, title != "SELECCIONA TU CAMPO DE BATALLA" {
+                    Text(title).font(gamer(26)).foregroundColor(neon)
+                } else {
+                    Text("SELECCIONA TU").font(gamer(30)).foregroundColor(.white)
+                    Text("CAMPO DE BATALLA").font(gamer(30)).foregroundColor(neon)
+                }
             }.minimumScaleFactor(0.55).lineLimit(1).shadow(color:neon.opacity(0.7),radius:5)
-            Text("Elige la versión de Free Fire en la que deseas jugar.").font(.subheadline).foregroundColor(.white).multilineTextAlignment(.center)
+            Text(visual?.config.subtitle ?? "Elige la versión de Free Fire en la que deseas jugar.").font(.subheadline).foregroundColor(.white).multilineTextAlignment(.center)
             ForEach(0..<2,id:\.self) { i in
                 Button {
                     edition=i==0 ? "FREE FIRE":"FREE FIRE MAX"
@@ -193,6 +249,8 @@ struct RX7View: View {
             action("Soporte por Telegram","paperplane.fill") { openSupport(supportTelegram) }
             action("Soporte por WhatsApp","message.fill") { openSupport(supportWhatsApp) }
             heading("APARIENCIA")
+            action(syncingVisual ? "Sincronizando..." : "Buscar actualización visual","arrow.triangle.2.circlepath") { Task { await syncVisual(manual:true) } }.disabled(syncingVisual)
+            if !visualStatus.isEmpty { Text(visualStatus).font(.caption).foregroundColor(.white) }
             panel {
                 VStack(alignment:.leading,spacing:10) {
                     Label("Color del panel",systemImage:"paintpalette.fill").font(.headline)
@@ -261,7 +319,7 @@ struct RX7View: View {
             .background(LinearGradient(colors:[neon.opacity(0.13),Color.black,neon.opacity(0.1)],startPoint:.topLeading,endPoint:.bottomTrailing))
             .clipShape(RoundedRectangle(cornerRadius:17))
             .overlay(RoundedRectangle(cornerRadius:17).stroke(LinearGradient(colors:[.white.opacity(contrast ? 0.95:0.7),neon,.purple],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:contrast ? 2.2:1.4))
-            .shadow(color:neon.opacity(glow ? 0.55:0.12),radius:glow ? 7:2)
+            .shadow(color:neon.opacity(glowLevel),radius:glow ? 7:2)
     }
     func action(_ title:String,_ icon:String,filled:Bool=false,perform:@escaping ()->Void)->some View {
         Button(action:perform) {
@@ -274,6 +332,66 @@ struct RX7View: View {
                 .background(LinearGradient(colors:filled ? [neon.opacity(0.8),neon.opacity(0.35),neon.opacity(0.85)]:[.black,.black],startPoint:.top,endPoint:.bottom))
                 .clipShape(RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(neon,lineWidth:1.2))
         }.buttonStyle(.plain)
+    }
+    var updateNotice: some View {
+        ZStack {
+            backdrop
+            ScrollView {
+                VStack(spacing:18) {
+                    art("logo",fallback:"crown.fill").frame(height:100)
+                    Text("F R A I M E R · UPDATE SYSTEM").font(.caption.bold()).tracking(2)
+                    panel {
+                        VStack(spacing:15) {
+                            Image(systemName:"shield.checkered").font(.system(size:46)).foregroundColor(neon)
+                            Text("ACTUALIZACIÓN COMPLETADA").font(gamer(25)).multilineTextAlignment(.center)
+                            Text("Tu experiencia RX7 ha sido mejorada correctamente.").font(.subheadline).multilineTextAlignment(.center)
+                            Divider()
+                            HStack { Text("Versión visual"); Spacer(); Text("3.2 · R\(visual?.config.revision ?? 1)") }
+                            HStack { Text("Sincronización"); Spacer(); Text("Exitosa").foregroundColor(.green) }
+                            HStack { Text("Licencia"); Spacer(); Text((expiry ?? .distantPast)>Date() ? "Activa":"Pendiente de validar").foregroundColor((expiry ?? .distantPast)>Date() ? .green:.orange) }
+                            Divider()
+                            Text("NOVEDADES").font(gamer(18)).frame(maxWidth:.infinity,alignment:.leading)
+                            Text(visual?.config.release_notes ?? "").font(.subheadline).frame(maxWidth:.infinity,alignment:.leading)
+                            action("DISFRUTAR LA ACTUALIZACIÓN","checkmark",filled:true) { showUpdate=false }
+                        }
+                    }
+                    Text("RX7 PREMIUM · SECURE UPDATE SYSTEM").font(.caption2).foregroundColor(.gray)
+                }.padding(20)
+            }
+        }
+    }
+    func fetchArtwork(_ address:String) async throws -> Data? {
+        if address.isEmpty {return nil}
+        guard let url=URL(string:address),url.scheme=="https",url.host != nil else {throw URLError(.badURL)}
+        let (data,response)=try await URLSession.shared.data(for:URLRequest(url:url,timeoutInterval:20))
+        guard let http=response as? HTTPURLResponse, http.statusCode==200, http.url?.scheme=="https",
+              data.count<=6_000_000, let image=UIImage(data:data),
+              image.size.width<=4096,image.size.height<=4096 else {throw URLError(.cannotDecodeContentData)}
+        return data
+    }
+    @MainActor func syncVisual(manual:Bool=false) async {
+        guard !syncingVisual else {return}
+        syncingVisual=true
+        defer {syncingVisual=false}
+        do {
+            let url=URL(string:"https://fbamendlqyhirwkabcjk.supabase.co/rest/v1/rx7_visual_config?id=eq.1&select=*")!
+            var req=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15)
+            req.setValue("sb_publishable_L7Y3vBaxonypaw9PXeN2nA_vz7rfdkq",forHTTPHeaderField:"apikey")
+            let (data,response)=try await URLSession.shared.data(for:req)
+            guard (response as? HTTPURLResponse)?.statusCode==200,
+                  let config=try JSONDecoder().decode([RX7VisualConfig].self,from:data).first else {throw URLError(.badServerResponse)}
+            let previous=visual?.config.revision ?? 0
+            guard config.revision>previous else {if manual {visualStatus="Estás al día."};return}
+            let background=try await fetchArtwork(config.background_url)
+            let logo=try await fetchArtwork(config.logo_url)
+            let next=RX7VisualSnapshot(config:config,background:background,logo:logo)
+            try next.save()
+            visual=next
+            visualStatus="Configuración visual sincronizada · R\(config.revision)"
+            if previous>0 || config.revision>1 {showUpdate=true}
+        } catch {
+            if manual {visualStatus="No se pudo sincronizar. Se conserva el diseño anterior."}
+        }
     }
     func clearLicense() {
         let q:[String:Any]=[kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"app.fraimerrx7.licenses",kSecAttrAccount as String:"license-key"]
