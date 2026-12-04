@@ -22,7 +22,8 @@ jobs:
           unzip -q proyecto.zip
       - name: Aplicar interfaz RX7 neón navideña
         run: |
-          cat > FraimerRx7.swift <<'SWIFT'
+          find . -name "*.swift" -print
+          cat > /tmp/RX7Approved.swift <<'SWIFT'
           import SwiftUI
           import Security
           @main struct RX7App: App {
@@ -153,6 +154,16 @@ jobs:
            }
           }
           SWIFT
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path("FraimerRx7.xcodeproj/project.pbxproj")
+          t=p.read_text()
+          print(t)
+          for f in pathlib.Path(".").rglob("*.swift"):
+              if f.name == "FraimerRx7.swift":
+                  f.write_text(pathlib.Path("/tmp/RX7Approved.swift").read_text())
+                  print("Replaced",f)
+          PY
       - name: Preparar icono opaco RX7
         run: |
           cat > /tmp/rx7icon.swift <<'SWIFT'
@@ -198,6 +209,13 @@ jobs:
           APP="$PWD/build/FraimerRx7.app"
           test -x "$APP/FraimerRx7"
           file "$APP/FraimerRx7" | grep -q arm64
+          strings "$APP/FraimerRx7" > /tmp/rx7strings.txt
+          grep -Fq "AIM CABEZA" /tmp/rx7strings.txt
+          grep -Fq "SELECCIONA TU CAMPO DE BATALLA" /tmp/rx7strings.txt
+          grep -Fq "license-key" /tmp/rx7strings.txt
+          ! grep -Fq "Aim Chest" /tmp/rx7strings.txt
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 7" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.0" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fxq app.fraimerrx7.licenses
           for px in 120 180; do
             sips -z "$px" "$px" /tmp/RX7Opaque.png --out "$APP/RX7Icon${px}.png"
