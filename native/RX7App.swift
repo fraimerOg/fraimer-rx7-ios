@@ -124,27 +124,26 @@ struct RX7View: View {
             Button("Cancelar",role:.cancel){}
         }
     }
+    var backgroundImage: UIImage? {
+        if let data=visual?.background, let img=UIImage(data:data) {return img}
+        if let url=Bundle.main.url(forResource:"background",withExtension:"png") {return UIImage(contentsOfFile:url.path)}
+        return nil
+    }
     var backdrop: some View {
         GeometryReader { g in
             ZStack {
-                Color(red:0.015,green:0.002,blue:0.027)
-                if let data=visual?.background, let img=UIImage(data:data) {
-                    Image(uiImage:img).resizable().scaledToFill()
-                        .frame(width:g.size.width,height:g.size.height).clipped()
+                Color.black
+                if let img=backgroundImage {
+                    Image(uiImage:img).resizable()
+                        .frame(width:g.size.width,height:g.size.height)
                         .hueRotation(backgroundHue)
                         .opacity(glow ? 1 : 0.35)
-                } else {
-                    RadialGradient(colors:[neon.opacity(glowLevel*0.5),.clear],center:.bottom,startRadius:10,endRadius:350)
-                    HStack(spacing:0) {
-                        art("flame-left").frame(width:g.size.width*0.28,height:g.size.height).clipped()
-                            .mask(LinearGradient(colors:[.white,.white.opacity(0.8),.clear],startPoint:.leading,endPoint:.trailing))
-                        Spacer(minLength:0)
-                        art("flame-right").frame(width:g.size.width*0.28,height:g.size.height).clipped()
-                            .mask(LinearGradient(colors:[.clear,.white.opacity(0.8),.white],startPoint:.leading,endPoint:.trailing))
-                    }.hueRotation(backgroundHue).opacity(glowLevel)
                 }
+                RadialGradient(colors:[.clear,neon.opacity(glowLevel*0.12)],center:.center,startRadius:30,endRadius:max(g.size.width,g.size.height)*0.62)
             }
-        }.ignoresSafeArea().allowsHitTesting(false)
+            .frame(width:g.size.width,height:g.size.height)
+            .clipped()
+        }.ignoresSafeArea(.all).allowsHitTesting(false)
     }
     var header: some View {
         panel {
@@ -328,9 +327,9 @@ struct RX7View: View {
     }
     func panel<C:View>(@ViewBuilder content:()->C)->some View {
         content().padding(compact ? 9:13).frame(maxWidth:.infinity,alignment:.leading).foregroundColor(.white)
-            .background(LinearGradient(colors:[neon.opacity(0.13),Color.black,neon.opacity(0.1)],startPoint:.topLeading,endPoint:.bottomTrailing))
+            .background(LinearGradient(colors:[neon.opacity(0.13),Color.black.opacity(contrast ? 0.95 : 0.68),neon.opacity(0.1)],startPoint:.topLeading,endPoint:.bottomTrailing))
             .clipShape(RoundedRectangle(cornerRadius:17))
-            .overlay(RoundedRectangle(cornerRadius:17).stroke(LinearGradient(colors:[.white.opacity(contrast ? 0.95:0.7),neon,.purple],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:contrast ? 2.2:1.4))
+            .overlay(RoundedRectangle(cornerRadius:17).stroke(LinearGradient(colors:[.white.opacity(contrast ? 0.95:0.7),neon,neon.opacity(0.65)],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:contrast ? 2.2:1.4))
             .shadow(color:neon.opacity(glowLevel),radius:glow ? 7:2)
     }
     func action(_ title:String,_ icon:String,filled:Bool=false,perform:@escaping ()->Void)->some View {
@@ -341,7 +340,7 @@ struct RX7View: View {
                 Spacer(minLength:0)
                 if !filled { Image(systemName:"chevron.right").foregroundColor(neon) }
             }.padding(12).frame(maxWidth:.infinity)
-                .background(LinearGradient(colors:filled ? [neon.opacity(0.8),neon.opacity(0.35),neon.opacity(0.85)]:[.black,.black],startPoint:.top,endPoint:.bottom))
+                .background(LinearGradient(colors:filled ? [neon.opacity(0.8),neon.opacity(0.35),neon.opacity(0.85)]:[Color.black.opacity(0.72),Color.black.opacity(0.65)],startPoint:.top,endPoint:.bottom))
                 .clipShape(RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(neon,lineWidth:1.2))
         }.buttonStyle(.plain)
     }
