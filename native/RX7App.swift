@@ -81,12 +81,23 @@ struct RX7View: View {
     var appVersion: String { Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "3.3" }
     var spacing: CGFloat { compact ? 6 : 12 }
     func gamer(_ size:CGFloat) -> Font { .system(size:size,weight:.black,design:.default).italic() }
+    // Preserve the artwork's light and dark detail while applying a single global accent.
+    func themedArtwork(_ image: UIImage) -> some View {
+        ZStack {
+            Image(uiImage:image).resizable().scaledToFit().saturation(0)
+            Image(uiImage:image).resizable().scaledToFit().saturation(0)
+                .colorMultiply(neon).opacity(0.78)
+        }
+        .shadow(color:neon.opacity(glowLevel*0.55),radius:glow ? 4 : 0)
+    }
     @ViewBuilder func art(_ name:String, fallback:String="sparkles") -> some View {
         if name == "logo", let data=visual?.logo, let image=UIImage(data:data) {
-            Image(uiImage:image).resizable().scaledToFit().hueRotation(backgroundHue).saturation(themeSaturation)
+            themedArtwork(image)
         } else if let url=Bundle.main.url(forResource:name,withExtension:"png"), let image=UIImage(contentsOfFile:url.path) {
-            Image(uiImage:image).resizable().scaledToFit()
-        } else { Image(systemName:fallback).resizable().scaledToFit().foregroundColor(neon) }
+            themedArtwork(image)
+        } else {
+            Image(systemName:fallback).resizable().scaledToFit().foregroundColor(neon)
+        }
     }
     var body: some View {
         ZStack {
