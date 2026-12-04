@@ -44,9 +44,9 @@ jobs:
           test -s "$APP/logo.png"
           test -s "$APP/flame-left.png"
           test -s "$APP/function-5.png"
-          python3 -c 'from pathlib import Path; s=Path("FraimerRx7.swift").read_text(); assert "import WebKit" not in s and "Toggle(" in s and "URLSession" in s and "ANTENA" in s'
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 8" "$APP/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.1" "$APP/Info.plist"
+          python3 -c 'from pathlib import Path; s=Path("FraimerRx7.swift").read_text(); assert "import WebKit" not in s and "Toggle(" in s and "URLSession" in s and "ANTENA" in s and "syncVisual" in s'
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion 9" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.2" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fxq app.fraimerrx7.licenses
           sips -s format jpeg "$APP/appicon.png" --out /tmp/icon.jpg
           for px in 120 180; do
