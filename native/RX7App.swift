@@ -57,8 +57,8 @@ struct RX7View: View {
     @State private var confirmKey = false
     private let names = ["AIM DRAG","AIM CUELLO","AIM CABEZA","AIM PECHO","BALAS MÁGICAS","ANTENA"]
     private let icons = ["scope","person.crop.circle","person.crop.circle.badge.checkmark","figure.stand","sparkles","antenna.radiowaves.left.and.right"]
-    private let palette: [Color] = [Color(red:0.76,green:0.04,blue:1),.blue,.cyan,.green,.pink,.red,.orange]
-    private let colorNames = ["Morado","Azul","Cian","Verde","Rosa","Rojo","Ámbar"]
+    private let palette: [Color] = [Color(red:0.76,green:0.04,blue:1),.blue,.cyan,.green,.pink,.red,.orange,.white]
+    private let colorNames = ["Morado","Azul","Cian","Verde","Rosa","Rojo","Ámbar","Blanco"]
     @State private var visual = RX7VisualSnapshot.load()
     @State private var syncingVisual = false
     @State private var showUpdate = false
@@ -68,6 +68,7 @@ struct RX7View: View {
     var neon: Color { colorIndex == 0 ? (visual?.config.accent ?? palette[0]) : palette[min(max(colorIndex,0),palette.count-1)] }
     var glowLevel: Double { glow ? (visual?.config.glow_strength ?? 0.65) : 0.12 }
     // Remote background is a violet master image; rotate its hue to the selected accent.
+    var themeSaturation: Double { colorIndex == 7 ? 0 : 1 }
     var backgroundHue: Angle {
         var target: CGFloat=0
         var saturation: CGFloat=0
@@ -82,7 +83,7 @@ struct RX7View: View {
     func gamer(_ size:CGFloat) -> Font { .system(size:size,weight:.black,design:.default).italic() }
     @ViewBuilder func art(_ name:String, fallback:String="sparkles") -> some View {
         if name == "logo", let data=visual?.logo, let image=UIImage(data:data) {
-            Image(uiImage:image).resizable().scaledToFit()
+            Image(uiImage:image).resizable().scaledToFit().hueRotation(backgroundHue).saturation(themeSaturation)
         } else if let url=Bundle.main.url(forResource:name,withExtension:"png"), let image=UIImage(contentsOfFile:url.path) {
             Image(uiImage:image).resizable().scaledToFit()
         } else { Image(systemName:fallback).resizable().scaledToFit().foregroundColor(neon) }
@@ -137,6 +138,7 @@ struct RX7View: View {
                     Image(uiImage:img).resizable()
                         .frame(width:g.size.width,height:g.size.height)
                         .hueRotation(backgroundHue)
+                        .saturation(themeSaturation)
                         .opacity(glow ? 1 : 0.35)
                 }
                 RadialGradient(colors:[.clear,neon.opacity(glowLevel*0.12)],center:.center,startRadius:30,endRadius:max(g.size.width,g.size.height)*0.62)
@@ -154,7 +156,7 @@ struct RX7View: View {
                     Text("L I C E N C I A S").font(.system(size:10,weight:.semibold)).foregroundColor(.white.opacity(0.8))
                 }
                 Spacer(minLength:0)
-                Image(systemName:expiry == nil ? "lock.shield":"checkmark.shield.fill").font(.title2).foregroundColor(expiry == nil ? neon:.green)
+                Image(systemName:expiry == nil ? "lock.shield":"checkmark.shield.fill").font(.title2).foregroundColor(neon)
             }
         }
     }
@@ -169,9 +171,9 @@ struct RX7View: View {
     func licenseBadge(_ end:Date)->some View {
         panel {
             HStack(spacing:10) {
-                Image(systemName:"checkmark.shield.fill").font(.title2).foregroundColor(.green)
+                Image(systemName:"checkmark.shield.fill").font(.title2).foregroundColor(neon)
                 VStack(alignment:.leading,spacing:3) {
-                    Text("LICENCIA ACTIVA").font(.headline.bold()).foregroundColor(.green)
+                    Text("LICENCIA ACTIVA").font(.headline.bold()).foregroundColor(neon)
                     Text("Válida hasta: "+end.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(.white)
                 }
                 Spacer(minLength:0)
@@ -200,7 +202,7 @@ struct RX7View: View {
                         HStack(spacing:12) {
                             art(i==0 ? "freefire":"freefiremax",fallback:"gamecontroller.fill").frame(width:96,height:76).clipShape(RoundedRectangle(cornerRadius:12))
                             VStack(alignment:.leading,spacing:4) {
-                                Text(i==0 ? "FREE FIRE":"FREE FIRE MAX").font(gamer(21)).foregroundColor(i==0 ? .white:.yellow).lineLimit(1).minimumScaleFactor(0.55)
+                                Text(i==0 ? "FREE FIRE":"FREE FIRE MAX").font(gamer(21)).foregroundColor(i==0 ? .white:neon).lineLimit(1).minimumScaleFactor(0.55)
                                 Text(i==0 ? "Edición Normal":"Edición MAX").font(.subheadline).foregroundColor(.white.opacity(0.8))
                             }
                             Spacer(minLength:0)
@@ -242,10 +244,10 @@ struct RX7View: View {
             panel {
                 VStack(alignment:.leading,spacing:10) {
                     HStack {
-                        Image(systemName:"checkmark.shield.fill").font(.largeTitle).foregroundColor(.green)
+                        Image(systemName:"checkmark.shield.fill").font(.largeTitle).foregroundColor(neon)
                         Text("Estado de la licencia").font(.headline).foregroundColor(.white)
                         Spacer(minLength:0)
-                        Text("Activa").font(.caption.bold()).foregroundColor(.green).padding(6).overlay(Capsule().stroke(.green))
+                        Text("Activa").font(.caption.bold()).foregroundColor(neon).padding(6).overlay(Capsule().stroke(neon))
                     }
                     TimelineView(.periodic(from:.now,by:60)) { ctx in
                         let minutes=max(0,Int(end.timeIntervalSince(ctx.date))/60)
@@ -280,7 +282,7 @@ struct RX7View: View {
                     }
                 }
             }
-            appearance("Iluminación morada","Ajusta el brillo del encabezado","sun.max.fill",$glow)
+            appearance("Iluminación del tema","Ajusta el brillo de la interfaz","sun.max.fill",$glow)
             appearance("Vista compacta","Reduce el espacio entre controles","arrow.down.right.and.arrow.up.left",$compact)
             appearance("Alto contraste","Resalta el texto y los bordes","circle.lefthalf.filled",$contrast)
             action("Restablecer controles","arrow.counterclockwise") { toggles=Array(repeating:false,count:6) }
@@ -320,7 +322,7 @@ struct RX7View: View {
                     VStack(spacing:4) {
                         Image(systemName:["square.grid.2x2","square.stack.3d.up","gearshape"][i]).font(.system(size:20,weight:.semibold))
                         Text(["Ediciones","Funciones","Ajustes"][i]).font(.system(size:11,weight:.bold))
-                    }.frame(maxWidth:.infinity).padding(.vertical,9).foregroundColor(tab==i ? .white:.gray).background(neon.opacity(tab==i ? 0.2:0)).clipShape(RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(tab==i ? neon:.clear,lineWidth:1.5))
+                    }.frame(maxWidth:.infinity).padding(.vertical,9).foregroundColor(tab==i ? neon:.gray).background(neon.opacity(tab==i ? 0.2:0)).clipShape(RoundedRectangle(cornerRadius:12)).overlay(RoundedRectangle(cornerRadius:12).stroke(tab==i ? neon:.clear,lineWidth:1.5))
                 }.buttonStyle(.plain)
             }
         }.padding(5).background(Color.black).clipShape(RoundedRectangle(cornerRadius:16)).overlay(RoundedRectangle(cornerRadius:16).stroke(neon,lineWidth:1.2))
