@@ -206,7 +206,7 @@ struct RX7View: View {
                 VStack(spacing:4) {
                     art("emblem",fallback:"crown.fill").frame(height:100)
                     Text("FRAIMER RX7").font(gamer(25)).foregroundColor(.white)
-                    Text(edition.isEmpty ? "EDICIÓN VISUAL":edition+" · EDICIÓN VISUAL").font(.caption.bold()).foregroundColor(neon)
+                    if !edition.isEmpty { Text(edition).font(.caption.bold()).foregroundColor(neon) }
                 }.frame(maxWidth:.infinity)
             }
             heading("FUNCIONES")
