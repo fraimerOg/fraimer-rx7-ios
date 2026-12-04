@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$PROJECT_BASE64" | base64 -D > proyecto.zip
           unzip -q proyecto.zip
-      - name: Aplicar interfaz RX7 de demostración
+      - name: Aplicar interfaz RX7 neón navideña
         run: |
           cat > FraimerRx7.swift <<'SWIFT'
           import SwiftUI
@@ -37,42 +37,42 @@ jobs:
            @State private var tab = 0
            @State private var edition = ""
            @State private var toggles = Array(repeating: false, count: 6)
-           let neon = Color(red: 0.75, green: 0.20, blue: 1)
+           let neon = Color(red: 0.82, green: 0.25, blue: 1)
            let names = ["AIM DRAG","AIM CUELLO","AIM CABEZA","AIM PECHO","BALAS MÁGICAS","ANTENA"]
            let icons = ["scope","arrow.up.right","person.crop.circle","figure.stand","sparkles","antenna.radiowaves.left.and.right"]
            var body: some View {
            ZStack {
            Color.black.ignoresSafeArea()
            Canvas { ctx, size in
-           for i in 0..<22 {
-           let x = CGFloat(i)*size.width/21
+           for i in 0..<42 {
+           let x = CGFloat(i)*size.width/41
            var p = Path()
            p.move(to: CGPoint(x:x-35,y:size.height))
-           p.addQuadCurve(to: CGPoint(x:x+12,y:size.height*0.35),control: CGPoint(x:x+95,y:size.height*0.65))
+           p.addQuadCurve(to: CGPoint(x:x+12,y:size.height*CGFloat(0.12 + Double(i % 7)*0.075)),control: CGPoint(x:x+95,y:size.height*0.65))
            p.addQuadCurve(to: CGPoint(x:x+35,y:size.height),control: CGPoint(x:x-45,y:size.height*0.8))
            p.closeSubpath()
-           ctx.fill(p,with:.linearGradient(Gradient(colors:[.clear,.purple.opacity(0.28),.black]),startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
+           ctx.fill(p,with:.linearGradient(Gradient(colors:[.clear,.purple.opacity(0.62),.black]),startPoint:.zero,endPoint:CGPoint(x:0,y:size.height)))
            }
            }.ignoresSafeArea()
            VStack(spacing: 16) {
            VStack(spacing: 2) {
-           Image(systemName:"crown.fill").font(.title2)
+           HStack(spacing:8) { Image(systemName:"snowflake"); Image(systemName:"crown.fill").font(.title); Image(systemName:"snowflake") }
            Text("RX7").font(.system(size:48,weight:.black,design:.monospaced)).italic()
-           Text("FRAIMER").font(.system(size:12,weight:.heavy,design:.monospaced)).tracking(6)
+           Text("FRAIMER RX7 · LICENCIAS").font(.system(size:12,weight:.heavy,design:.monospaced)).tracking(6)
            }.foregroundColor(neon).shadow(color:neon,radius:12)
            if let expiry = expiry, expiry > Date() {
            ScrollView {
            VStack(spacing:14) {
            if tab == 0 {
-           panel { HStack { Image(systemName:"shield.lefthalf.filled"); VStack(alignment:.leading) { Text("ESTADO DE LICENCIA").font(.caption.bold()); Text("Activa hasta " + expiry.formatted(date:.abbreviated,time:.shortened)).font(.subheadline) }; Spacer() } }
+           panel { HStack { Image(systemName:"checkmark.shield.fill").font(.title).foregroundColor(.green); VStack(alignment:.leading,spacing:5) { Text("LICENCIA ACTIVA").font(.headline.bold()).foregroundColor(.green); Text("Válida hasta: " + expiry.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundColor(.white) }; Spacer(); Image(systemName:"crown.fill") } }
            Text("SELECCIONA TU CAMPO DE BATALLA").font(.system(size:23,weight:.black,design:.monospaced)).multilineTextAlignment(.center).foregroundColor(neon)
            Text("Elige la versión de Free Fire en la que deseas jugar").font(.subheadline).multilineTextAlignment(.center)
            ForEach(["FREE FIRE","FREE FIRE MAX"],id:\.self) { game in
-           Button { edition = game; tab = 1 } label: { panel { HStack { Image(systemName:"flame.fill").font(.largeTitle); Spacer(); Text(game).font(.system(size:24,weight:.black,design:.monospaced)).italic(); Spacer(); Image(systemName:"chevron.right") } } }.buttonStyle(.plain)
+           Button { edition = game; tab = 1 } label: { panel { HStack { VStack(spacing:3) { Text("FREE FIRE").font(.system(size:32,weight:.black,design:.monospaced)).italic().foregroundColor(.white); if game.hasSuffix("MAX") { Text("MAX").font(.system(size:22,weight:.black,design:.monospaced)).italic().foregroundColor(.yellow) } }.frame(maxWidth:.infinity); Image(systemName:"chevron.right") } } }.buttonStyle(.plain)
            }
            } else if tab == 1 {
            Text("FUNCIONES").font(.system(size:28,weight:.black,design:.monospaced)).foregroundColor(neon)
-           Text(edition.isEmpty ? "Demostración visual" : edition + " · Demo").font(.caption)
+           Text("VISTA PREVIA · OPCIONES DE JUEGO DESHABILITADAS").font(.caption)
            ForEach(0..<names.count,id:\.self) { i in
            panel { Toggle(isOn:$toggles[i]) { Label(names[i],systemImage:icons[i]).font(.system(size:15,weight:.bold,design:.monospaced)) }.tint(neon) }
            }
@@ -83,7 +83,7 @@ jobs:
            }
            HStack {
            ForEach(0..<3,id:\.self) { i in
-           Button { tab=i } label: { VStack(spacing:5) { Image(systemName:["gamecontroller","slider.horizontal.3","gearshape"][i]); Text(["Ediciones","Funciones","Ajustes"][i]).font(.caption) }.frame(maxWidth:.infinity).foregroundColor(tab==i ? neon : .gray) }.buttonStyle(.plain)
+           Button { tab=i } label: { VStack(spacing:5) { Image(systemName:["square.grid.2x2.fill","square.stack.3d.up.fill","gearshape.fill"][i]); Text(["Ediciones","Funciones","Ajustes"][i]).font(.caption) }.frame(maxWidth:.infinity).foregroundColor(tab==i ? neon : .gray) }.buttonStyle(.plain)
            }
            }.padding(12).background(.black.opacity(0.85)).overlay(RoundedRectangle(cornerRadius:15).stroke(neon.opacity(0.7)))
            } else {
@@ -134,7 +134,7 @@ jobs:
            return token
            }
            func panel<C:View>(@ViewBuilder content:()->C)->some View {
-           content().padding(16).frame(maxWidth:.infinity,alignment:.leading).foregroundColor(neon).background(Color.black.opacity(0.75)).clipShape(RoundedRectangle(cornerRadius:14)).overlay(RoundedRectangle(cornerRadius:14).stroke(neon,lineWidth:1)).shadow(color:neon.opacity(0.25),radius:7)
+           content().padding(16).frame(maxWidth:.infinity,alignment:.leading).foregroundColor(neon).background(Color.black.opacity(0.75)).clipShape(RoundedRectangle(cornerRadius:14)).overlay(RoundedRectangle(cornerRadius:14).stroke(neon,lineWidth:1)).shadow(color:neon.opacity(0.65),radius:10)
            }
           }
           SWIFT
